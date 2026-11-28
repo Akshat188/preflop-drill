@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preflop Drill Room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,700;1,6..96,500&family=Manrope:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: drill on the left (table + cards + buttons), feedback chart and stats on the right; stacks on phones. Single dark card-room look. */
+:root {
+  color-scheme: dark;
+  --room: #14100d; --panel: #1f1813; --rail: #3a2a1e; --brass: #c79f5f; --felt: #18384a;
+  --ivory: #f4eee1; --ink: #1c1a21; --red: #b42c3e; --text: #eee4d2; --muted: #a39278;
+  --good: #5fb27a; --bad: #e0606f;
+  --t1: #c79f5f; --t2: #a9854f; --t3: #87693f; --t4: #6a5233; --t5: #4f3e28;
+  --f-display: "Bodoni Moda", Didot, Georgia, serif;
+  --f-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--room); color: var(--text); font: 15px/1.45 var(--f-body); }
+.wrap { max-width: 1100px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 18px; }
+h1 { font-family: var(--f-display); font-style: italic; font-weight: 500; font-size: clamp(26px, 4vw, 36px); margin: 0; }
+h1 b { font-style: normal; color: var(--brass); }
+.tabs { display: flex; gap: 6px; }
+.tabs button { padding: 8px 14px; font-size: 13px; }
+.tabs button[aria-pressed="true"] { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--rail); border-radius: 14px; padding: 16px; min-width: 0; }
+.label { font: 600 11px var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+/* table */
+.table { position: relative; aspect-ratio: 2 / 1; max-width: 100%; margin: 26px 34px 34px; border-radius: 50%;
+  background: radial-gradient(70% 70% at 50% 45%, #24536c, var(--felt) 75%);
+  border: 10px solid var(--rail); box-shadow: inset 0 0 0 2px var(--brass), 0 12px 30px rgba(0,0,0,.5); }
+.seat { position: absolute; transform: translate(-50%, -50%); font: 700 11px var(--f-body); padding: 4px 7px; border-radius: 8px;
+  background: var(--room); border: 1px solid var(--rail); color: var(--muted); white-space: nowrap; }
+.seat.folded { opacity: .35; text-decoration: line-through; }
+.seat.hero { background: var(--brass); color: var(--ink); border-color: var(--ivory); opacity: 1; text-decoration: none; box-shadow: 0 0 0 3px rgba(199,159,95,.35); }
+.dchip { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--ivory); color: var(--ink); font: 700 10px/18px var(--f-body); text-align: center; transform: translate(-50%, -50%); }
+.cards { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; }
+.card { width: clamp(52px, 9vw, 74px); aspect-ratio: 5/7; border-radius: 8px; background: var(--ivory); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  font-family: var(--f-display); font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.45); animation: deal .22s ease-out; }
+.card .rk { font-size: clamp(24px, 4.2vw, 34px); }
+.card .st { font-size: clamp(20px, 3.6vw, 28px); font-family: var(--f-body); }
+.card.red { color: var(--red); }
+@keyframes deal { from { transform: translateY(-8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+
+.prompt { text-align: center; margin: 0 0 12px; font-size: 15px; }
+.prompt b { color: var(--brass); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+button { font: 700 15px var(--f-body); border-radius: 10px; padding: 13px 18px; cursor: pointer;
+  border: 1px solid var(--rail); background: #2a2018; color: var(--text); }
+button:hover:not(:disabled) { filter: brightness(1.15); }
+button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+button:disabled { opacity: .35; cursor: default; }
+button.fold { background: #2a2018; }
+button.raise { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+button.next { width: 100%; margin-top: 10px; background: var(--ivory); color: var(--ink); border-color: var(--ivory); }
+kbd { font: 500 10px var(--f-mono); opacity: .55; margin-left: 6px; }
+
+.feedback { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--rail); min-height: 74px; }
+.feedback.ok { border-color: var(--good); }
+.feedback.no { border-color: var(--bad); }
+.feedback .v { font-weight: 700; font-size: 16px; }
+.feedback.ok .v { color: var(--good); }
+.feedback.no .v { color: var(--bad); }
+.feedback p { margin: 4px 0 0; color: var(--text); }
+.feedback .hint { color: var(--muted); }
+
+/* range chart */
+.chartHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+select { font: 600 14px var(--f-body); background: var(--room); color: var(--text); border: 1px solid var(--rail); border-radius: 8px; padding: 6px 10px; }
+.rgrid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
+.cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 3px;
+  font: 500 clamp(7px, 1.05vw, 11px) var(--f-mono); background: #2a221b; color: #6f6150; letter-spacing: -.03em; }
+.cell.t1 { background: var(--t1); color: var(--ink); } .cell.t2 { background: var(--t2); color: var(--ink); }
+.cell.t3 { background: var(--t3); color: var(--ivory); } .cell.t4 { background: var(--t4); color: var(--ivory); }
+.cell.t5 { background: var(--t5); color: var(--ivory); }
+.cell.cur { outline: 2px solid var(--ivory); outline-offset: 0; position: relative; z-index: 1; box-shadow: 0 0 10px var(--ivory); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+
+/* stats */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.stat .n { font-family: var(--f-display); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.posbars { display: grid; gap: 5px; margin-top: 14px; }
+.pb { display: grid; grid-template-columns: 52px 1fr 64px; gap: 8px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pb .bar { height: 8px; background: #2a221b; border-radius: 4px; overflow: hidden; }
+.pb .bar i { display: block; height: 100%; background: var(--brass); }
+.pb .num { color: var(--muted); text-align: right; font-family: var(--f-mono); font-size: 11px; }
+.leaks { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.leaks b { color: var(--text); font-family: var(--f-mono); font-weight: 500; }
+.testbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.testbar b { color: var(--text); }
+.reset { background: none; border: none; color: var(--muted); font-size: 12px; padding: 4px; text-decoration: underline; }
+@media (max-width: 600px) {
+  .table { aspect-ratio: 1.35 / 1; margin: 22px 30px 30px; border-width: 7px; }
+  .card { width: 42px; border-radius: 6px; }
+  .card .rk { font-size: 20px; } .card .st { font-size: 17px; }
+  .seat { font-size: 10px; padding: 3px 5px; }
+}
+/* views + notes */
+.brand { display: flex; align-items: baseline; gap: 6px 22px; flex-wrap: wrap; }
+.views { display: flex; gap: 16px; }
+.views a { color: var(--muted); text-decoration: none; font-weight: 700; font-size: 14px; padding: 4px 2px; border-bottom: 2px solid transparent; }
+.views a[aria-current="page"] { color: var(--text); border-bottom-color: var(--brass); }
+.views a:hover { color: var(--text); }
+.views a:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+#viewNotes .rules { margin-top: 0; }
+.notes { margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.notes h2 { font-family: var(--f-display); font-style: italic; font-weight: 500; font-size: 20px; margin: 0 0 8px; }
+.notes h3 { font-size: 15px; margin: 0 0 2px; }
+.notes p { margin: 0 0 10px; max-width: 65ch; }
+.notes .sub { color: var(--muted); font-size: 13px; }
+.notes ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.notes li b { color: var(--brass); }
+.notes li::marker { color: var(--brass); font-family: var(--f-mono); font-size: 12px; }
+.tblwrap { overflow-x: auto; margin-bottom: 10px; }
+.notes table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.notes th { text-align: left; font: 600 11px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--rail); }
+.notes td { padding: 7px 8px; border-bottom: 1px solid var(--rail); vertical-align: top; }
+.notes td:first-child { font-family: var(--f-mono); color: var(--brass); white-space: nowrap; }
+/* rules */
+.rules { margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.rules h2 { font-family: var(--f-display); font-style: italic; font-weight: 500; font-size: 20px; margin: 0 0 4px; }
+.rules .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+.rules ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.rules li { padding-left: 2px; }
+.rules li b { color: var(--brass); font-weight: 700; }
+.rules li::marker { color: var(--brass); font-family: var(--f-mono); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Preflop <b>Drill Room</b></h1>
+      <nav class="views" aria-label="View">
+        <a href="#drill" id="vDrill" aria-current="page">Drill</a>
+        <a href="#notes" id="vNotes">Notes</a>
+      </nav>
+    </div>
+    <div class="tabs" id="modeTabs" role="group" aria-label="Mode">
+      <button id="modePractice" aria-pressed="true">Practice</button>
+      <button id="modeTest" aria-pressed="false">Test · 50 hands</button>
+    </div>
+  </header>
+
+  <div id="viewDrill">
+  <div class="grid">
+    <section class="panel" aria-label="Drill">
+      <div class="testbar" id="testbar" hidden></div>
+      <div class="label">Folded to you · 9-handed · 100bb · blinds 100/200</div>
+      <div class="table" id="table"><div class="cards" id="cards"></div></div>
+      <p class="prompt" id="prompt"></p>
+      <div class="actions">
+        <button class="fold" id="foldBtn">Fold<kbd>F</kbd></button>
+        <button class="raise" id="raiseBtn">Raise ₹1,300<kbd>R</kbd></button>
+      </div>
+      <div class="feedback" id="feedback"><p class="hint">Everyone before you folded. Raise or fold? Use the tier table from Day 1.</p></div>
+      <button class="next" id="nextBtn" hidden>Next hand<kbd>Space</kbd></button>
+    </section>
+
+    <section class="panel" aria-label="Range chart and stats">
+      <div class="chartHead">
+        <div class="label">Opening range</div>
+        <select id="posSel" aria-label="Position shown in chart"></select>
+      </div>
+      <div class="rgrid" id="rgrid"></div>
+      <div class="legend" id="legend"></div>
+
+      <div class="stats">
+        <div class="stat"><div class="label">Accuracy</div><div class="n" id="sAcc">–</div></div>
+        <div class="stat"><div class="label">Streak</div><div class="n" id="sStreak">0</div></div>
+        <div class="stat"><div class="label">Hands</div><div class="n" id="sHands">0</div></div>
+      </div>
+      <div class="posbars" id="posbars"></div>
+      <div class="leaks" id="leaks"></div>
+      <button class="reset" id="resetBtn">Reset stats</button>
+    </section>
+  </div>
+  </div>
+
+  <div id="viewNotes" hidden>
+  <div class="rules">
+    <section class="panel" aria-label="Session rules">
+      <h2>Session rules</h2>
+      <p class="sub">Read before you sit down, and again the moment you're up 2x.</p>
+      <ol>
+        <li><b>Bankroll.</b> ₹6 lakh set aside only for poker for 100/200 with ₹20k buy-ins. Without it, play 50/100.</li>
+        <li><b>No alcohol.</b> Not even one drink.</li>
+        <li><b>4–5 hours max,</b> winning or losing.</li>
+        <li><b>No second buy-in after a loss.</b> First buy-in gone means the session is over.</li>
+        <li><b>Protect the win.</b> At 2x your buy-in, set a floor at 1.5x (₹30k on ₹20k). Hit the floor, stand up.</li>
+      </ol>
+    </section>
+    <section class="panel" aria-label="In-hand rules">
+      <h2>In-hand rules</h2>
+      <p class="sub">Your leak is calling down light after a big win.</p>
+      <ol>
+        <li><b>One pair folds to a big turn or river bet.</b> Top pair, good kicker, overpairs too. Call with two pair or better.</li>
+        <li><b>Ask before every big river call:</b> does he bluff here more than one time in three? Can't name his bluffs? Fold.</li>
+        <li><b>Loose preflop isn't a river bluffer.</b> Players who raise light still have it when they bet big on the river.</li>
+        <li><b>Chips already in don't decide the river.</b></li>
+        <li><b>Watch the first 30 minutes.</b> Find the loose players, sit to their left, isolate their limps in position, value-bet them big, never bluff them.</li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="notes">
+    <section class="panel">
+      <h2>The leak</h2>
+      <p>After a big win I loosen up and call down with one pair. Twice now a stack went up 2x or more and then all of it went back in hero calls. The fix is rules, not more reads.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Finding good spots</h2>
+      <ol>
+        <li><b>First 30 minutes, watch.</b> Sort players: loose (see most flops, call down light), tight (rarely play, believe their big bets), aggressive (raise a lot preflop).</li>
+        <li><b>Loose player limps, I'm in position:</b> isolate to ₹1,500 plus ₹500 per limper. The best spot in live poker.</li>
+        <li><b>Strong hand against a loose player:</b> bet every street, bigger than feels natural. Never bluff them.</li>
+        <li><b>Button or cutoff, folded to me:</b> open wider.</li>
+        <li><b>Tight player bets big:</b> fold fast.</li>
+        <li><b>Seat:</b> to the left of the loose and aggressive players. No loose players at the table? Change tables.</li>
+        <li><b>Expect to fold about 80% of hands.</b> Boredom causes hero calls.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>Sizing at my club</h2>
+      <p class="sub">100/200 but opens run ₹1k–2k, so it plays like a much bigger game.</p>
+      <div class="tblwrap"><table>
+        <tr><th>Spot</th><th>Size</th></tr>
+        <tr><td>Open, folded to me</td><td>₹1,200–1,500</td></tr>
+        <tr><td>Each limper</td><td>+ ₹500</td></tr>
+        <tr><td>3-bet in position</td><td>3x the open</td></tr>
+        <tr><td>3-bet out of position</td><td>4x the open</td></tr>
+      </table></div>
+      <p>Facing a ₹2k open in the big blind, defend tighter: suited broadways, suited connectors and pairs call. Weak offsuit hands (KTo, J9o, A7o) fold.</p>
+      <p>With ₹20k stacks and ₹6k+ preflop pots, strong top pair (AQ, KQ) and overpairs can go all-in heads-up on the flop or turn. Weak top pair (QJ, QT) can't.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Hands reviewed</h2>
+      <h3>QJs in the big blind vs a loose raiser</h3>
+      <p class="sub">Board Q♠ 9♦ 4♣ 6♣ 3♥ · he showed 7♣5♣ for a straight</p>
+      <ol>
+        <li><b>Preflop call in the big blind:</b> correct.</li>
+        <li><b>Flop and turn calls with top pair:</b> fine. I was ahead; he had a big draw on the turn.</li>
+        <li><b>₹11k river call after three barrels:</b> fold. The river completed the straight and he almost never bluffs three streets big.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>30-day plan</h2>
+      <ol>
+        <li><b>Week 1, preflop.</b> Opening ranges, limpers, facing raises and 3-bets, blind play, squeezes. Test: 50 spots, pass at 90%.</li>
+        <li><b>Week 2, math and the flop.</b> Pot odds, implied odds, stack-to-pot ratio, board texture, c-betting, facing c-bets.</li>
+        <li><b>Week 3, turn and river.</b> Barrels, thin value, bluffing, bluff-catching, sizing, deep stacks.</li>
+        <li><b>Week 4, exploits and mental game.</b> Player types, tilt, sizing tells, simulated sessions. Final exam: 100 spots, pass at 85%.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>Opening tiers</h2>
+      <div class="tblwrap"><table>
+        <tr><th>Tier</th><th>Hands</th><th>Open from</th></tr>
+        <tr><td>1</td><td>77+, ATs+, KJs+, QJs, AQo+</td><td>Every seat</td></tr>
+        <tr><td>2</td><td>55, 66, A9s, KTs, QTs, JTs, T9s, AJo, KQo</td><td>MP on</td></tr>
+        <tr><td>3</td><td>22–44, A2s–A8s, K9s, Q9s, J9s, 98s, 87s, ATo, KJo</td><td>HJ on</td></tr>
+        <tr><td>4</td><td>K7s, K8s, T8s, 97s, 76s, 65s, A9o, KTo, QTo, QJo, JTo</td><td>CO, BTN, SB</td></tr>
+        <tr><td>5</td><td>K5s, K6s, Q8s, J8s, 86s, 75s, 54s, A5o–A8o, K9o, Q9o, J9o, T9o</td><td>BTN only</td></tr>
+      </table></div>
+    </section>
+  </div>
+  </div>
+</div>
+
+<script>
+const R = "23456789TJQKA";
+const SUITS = ["♠", "♥", "♦", "♣"];
+const POS = ["UTG", "UTG+1", "MP", "LJ", "HJ", "CO", "BTN", "SB"];
+const ALL_SEATS = ["UTG", "UTG+1", "MP", "LJ", "HJ", "CO", "BTN", "SB", "BB"];
+// Highest tier each seat opens (from the Day 1 lesson)
+const TH = { "UTG": 1, "UTG+1": 1, "MP": 2, "LJ": 2, "HJ": 3, "CO": 4, "BTN": 5, "SB": 4 };
+const TIER_FROM = { 1: "every seat", 2: "MP onward", 3: "HJ onward", 4: "CO, BTN and SB", 5: "the button only" };
+
+// ---- range tiers ----
+const T = {};
+const ix = c => R.indexOf(c);
+const pairs = (a, b) => { const o = []; for (let i = ix(a); i <= ix(b); i++) o.push(R[i] + R[i]); return o; };
+const run = (h, lo, hi, s) => { const o = []; for (let i = ix(lo); i <= ix(hi); i++) o.push(h + R[i] + s); return o; };
+const tiers = [
+  [...pairs("7", "A"), ...run("A", "T", "K", "s"), ...run("K", "J", "Q", "s"), "QJs", "AQo", "AKo"],
+  [...pairs("5", "6"), "A9s", "KTs", "QTs", "JTs", "T9s", "AJo", "KQo"],
+  [...pairs("2", "4"), ...run("A", "2", "8", "s"), "K9s", "Q9s", "J9s", "98s", "87s", "ATo", "KJo"],
+  ["K7s", "K8s", "T8s", "97s", "76s", "65s", "A9o", "KTo", "QTo", "QJo", "JTo"],
+  ["K5s", "K6s", "Q8s", "J8s", "86s", "75s", "54s", ...run("A", "5", "8", "o"), "K9o", "Q9o", "J9o", "T9o"],
+];
+tiers.forEach((list, t) => list.forEach(k => { if (!T[k]) T[k] = t + 1; }));
+const tierOf = k => T[k] || 9;
+const opens = (k, pos) => tierOf(k) <= TH[pos];
+
+const CLASSES = [];
+for (let a = 12; a >= 0; a--) for (let b = 12; b >= 0; b--) {
+  if (a === b) CLASSES.push(R[a] + R[b]);
+  else if (a > b) { CLASSES.push(R[a] + R[b] + "s"); CLASSES.push(R[a] + R[b] + "o"); }
+}
+
+// ---- state ----
+const KEY = "preflop-drill-v1";
+let stats = load();
+let mode = "practice", test = null, cur = null, answered = false, chartPos = "UTG";
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.byPos) return s; } catch (e) {}
+  return { total: 0, correct: 0, streak: 0, best: 0, byPos: {}, missed: {} };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(stats)); } catch (e) {} }
+
+// ---- dealing ----
+const rnd = n => Math.floor(Math.random() * n);
+function pickClass(pos) {
+  // 60% of the time drill the borderline: the seat's last tier or the next one out
+  if (Math.random() < 0.6) {
+    const th = TH[pos], want = th === 5 ? [5, 9] : [th, th + 1];
+    let pool = CLASSES.filter(k => want.includes(tierOf(k)));
+    if (want.includes(9)) pool = pool.filter(k => tierOf(k) !== 9 || /^[AKQJT9]/.test(k)); // near-miss junk only
+    return pool[rnd(pool.length)];
+  }
+  // otherwise a real random deal, so frequencies feel like the table
+  const d = [];
+  for (let r = 0; r < 13; r++) for (let s = 0; s < 4; s++) d.push([r, s]);
+  const c1 = d.splice(rnd(52), 1)[0], c2 = d[rnd(51)];
+  const [hi, lo] = c1[0] >= c2[0] ? [c1, c2] : [c2, c1];
+  return hi[0] === lo[0] ? R[hi[0]] + R[lo[0]] : R[hi[0]] + R[lo[0]] + (hi[1] === lo[1] ? "s" : "o");
+}
+function cardsFor(k) {
+  const s1 = rnd(4); let s2 = s1;
+  if (k.length === 2 || k[2] === "o") while (s2 === s1) s2 = rnd(4);
+  return [[k[0], s1], [k[1], s2]];
+}
+
+function deal() {
+  const pos = POS[rnd(POS.length)];
+  const k = pickClass(pos);
+  cur = { pos, k, cards: cardsFor(k) };
+  answered = false;
+  chartPos = pos;
+  $("#posSel").value = pos;
+  renderTable();
+  $("#prompt").innerHTML = `You're in the <b>${pos}</b> with <b>${k}</b>. Folded to you.`;
+  $("#raiseBtn").innerHTML = `Raise ₹${pos === "SB" ? "1,500" : "1,300"}<kbd>R</kbd>`;
+  $("#feedback").className = "feedback";
+  $("#feedback").innerHTML = `<p class="hint">Raise or fold? The chart shows the range again after you answer.</p>`;
+  $("#foldBtn").disabled = $("#raiseBtn").disabled = false;
+  $("#nextBtn").hidden = true;
+  renderChart(true);
+}
+
+function answer(raise) {
+  if (answered || !cur) return;
+  answered = true;
+  const { pos, k } = cur;
+  const right = opens(k, pos);
+  const ok = raise === right;
+  stats.total++; if (ok) stats.correct++;
+  stats.streak = ok ? stats.streak + 1 : 0; stats.best = Math.max(stats.best, stats.streak);
+  const bp = stats.byPos[pos] || (stats.byPos[pos] = [0, 0]); bp[1]++; if (ok) bp[0]++;
+  if (!ok) stats.missed[k + "@" + pos] = (stats.missed[k + "@" + pos] || 0) + 1;
+  save();
+  if (test) { test.n++; if (ok) test.ok++; }
+
+  const t = tierOf(k);
+  const why = t === 9
+    ? `${k} isn't in any opening tier. Fold it from every seat.`
+    : `${k} is tier ${t}: it opens from ${TIER_FROM[t]}.${right ? "" : ` The ${pos} only opens up to tier ${TH[pos]}.`}`;
+  const size = pos === "SB" ? "Raise to about ₹1,500." : "Raise to ₹1,200–1,500 to match the table's usual open, plus ₹500 per limper.";
+  $("#feedback").className = "feedback " + (ok ? "ok" : "no");
+  $("#feedback").innerHTML = `<div class="v">${ok ? "Correct" : "Wrong"} · ${right ? "Raise" : "Fold"}</div>
+    <p>${why} ${right ? size : ""}</p>${extraTip(k, pos, right, ok)}`;
+  $("#foldBtn").disabled = $("#raiseBtn").disabled = true;
+  renderChart(false);
+  renderStats();
+  if (test && test.n >= 50) { finishTest(); return; }
+  $("#nextBtn").hidden = false;
+  $("#nextBtn").focus();
+  if (test) renderTestbar();
+}
+
+function extraTip(k, pos, right, ok) {
+  if (ok) return "";
+  const early = ["UTG", "UTG+1", "MP", "LJ"].includes(pos);
+  let tip = "";
+  if (!right && k.endsWith("o") && /^[AKQJ]/.test(k) && early) tip = "Offsuit broadway hands look strong but make dominated top pairs from early seats.";
+  else if (!right && k.endsWith("s") && early) tip = "Small and medium suited hands need position. They profit late, not early.";
+  else if (right && pos === "BTN") tip = "On the button only the blinds are left and you act last after the flop. Open wide.";
+  else if (right && k.length === 2) tip = "Small pairs play for sets. From late seats they're always opens.";
+  return tip ? `<p class="hint">${tip}</p>` : "";
+}
+
+// ---- test mode ----
+function setMode(m) {
+  mode = m;
+  $("#modePractice").setAttribute("aria-pressed", m === "practice");
+  $("#modeTest").setAttribute("aria-pressed", m === "test");
+  test = m === "test" ? { n: 0, ok: 0 } : null;
+  $("#testbar").hidden = !test;
+  if (test) renderTestbar();
+  deal();
+}
+function renderTestbar() {
+  $("#testbar").innerHTML = `<span>Test: hand <b>${Math.min(test.n + 1, 50)}</b> of 50</span><span>Score <b>${test.ok}/${test.n}</b> · pass at 45</span>`;
+}
+function finishTest() {
+  const pct = Math.round(test.ok / 50 * 100), pass = test.ok >= 45;
+  $("#testbar").innerHTML = `<span><b>Test finished: ${test.ok}/50 (${pct}%)</b></span><span>${pass ? "Passed. Move to Day 2." : "Not yet. You need 45."}</span>`;
+  $("#feedback").innerHTML += `<p><b>${pass ? "You passed the Week 1 opening test." : "Study the chart for the seats you missed, then retake it."}</b></p>`;
+  $("#nextBtn").hidden = false;
+  $("#nextBtn").innerHTML = "Start a new test<kbd>Space</kbd>";
+  test.done = true;
+}
+
+// ---- rendering ----
+const $ = s => document.querySelector(s);
+const SEAT_XY = { // clockwise round the oval; hero seat is highlighted, earlier seats shown folded
+  "UTG": [22, 100], "UTG+1": [4, 62], "MP": [8, 18], "LJ": [32, 0], "HJ": [62, 0],
+  "CO": [90, 14], "BTN": [98, 58], "SB": [80, 100], "BB": [52, 104],
+};
+function renderTable() {
+  const el = $("#table");
+  el.querySelectorAll(".seat,.dchip").forEach(n => n.remove());
+  const heroI = ALL_SEATS.indexOf(cur.pos);
+  ALL_SEATS.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "seat" + (s === cur.pos ? " hero" : i < heroI ? " folded" : "");
+    d.textContent = s === cur.pos ? "YOU · " + s : s;
+    d.style.left = SEAT_XY[s][0] + "%"; d.style.top = SEAT_XY[s][1] + "%";
+    el.appendChild(d);
+  });
+  const dc = document.createElement("div");
+  dc.className = "dchip"; dc.textContent = "D"; dc.style.left = "88%"; dc.style.top = "72%";
+  el.appendChild(dc);
+  $("#cards").innerHTML = cur.cards.map(([r, s]) =>
+    `<div class="card${s === 1 || s === 2 ? " red" : ""}" aria-label="${r}${SUITS[s]}"><span class="rk">${r === "T" ? "10" : r}</span><span class="st">${SUITS[s]}</span></div>`).join("");
+}
+
+function renderChart(hidden) {
+  // the chart stays blank while a question is open, so it can't give the answer away
+  const pos = chartPos;
+  $("#rgrid").innerHTML = CLASSES.map(k => {
+    const t = tierOf(k);
+    const on = !hidden && t <= TH[pos];
+    const isCur = !hidden && cur && k === cur.k && pos === cur.pos;
+    return `<div class="cell${on ? " t" + t : ""}${isCur ? " cur" : ""}" title="${k}">${k}</div>`;
+  }).join("");
+  $("#legend").innerHTML = hidden
+    ? `<span style="--c:#2a221b">Chart hidden until you answer</span>`
+    : [1, 2, 3, 4, 5].filter(t => t <= TH[pos]).map(t => `<span style="--c:var(--t${t})">Tier ${t}</span>`).join("") +
+      `<span style="--c:#2a221b">Fold</span>`;
+}
+
+function renderStats() {
+  $("#sAcc").textContent = stats.total ? Math.round(stats.correct / stats.total * 100) + "%" : "–";
+  $("#sStreak").textContent = stats.streak + (stats.best > stats.streak ? ` / ${stats.best}` : "");
+  $("#sHands").textContent = stats.total;
+  $("#posbars").innerHTML = POS.map(p => {
+    const [c, t] = stats.byPos[p] || [0, 0];
+    const pct = t ? Math.round(c / t * 100) : 0;
+    return `<div class="pb"><span>${p}</span><div class="bar"><i style="width:${pct}%"></i></div><span class="num">${t ? pct + "% · " + t : "–"}</span></div>`;
+  }).join("");
+  const top = Object.entries(stats.missed).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  $("#leaks").innerHTML = top.length
+    ? "Most missed: " + top.map(([k, n]) => `<b>${k.replace("@", " from ")}</b> ×${n}`).join(", ")
+    : "Your most-missed spots will show up here.";
+}
+
+// ---- wiring ----
+$("#posSel").innerHTML = POS.map(p => `<option value="${p}">${p}</option>`).join("");
+$("#posSel").onchange = e => { chartPos = e.target.value; renderChart(!answered); };
+$("#foldBtn").onclick = () => answer(false);
+$("#raiseBtn").onclick = () => answer(true);
+$("#nextBtn").onclick = () => {
+  if (test && test.done) { $("#nextBtn").innerHTML = "Next hand<kbd>Space</kbd>"; setMode("test"); }
+  else deal();
+};
+$("#modePractice").onclick = () => setMode("practice");
+$("#modeTest").onclick = () => setMode("test");
+$("#resetBtn").onclick = e => {
+  if (e.target.dataset.armed) {
+    stats = { total: 0, correct: 0, streak: 0, best: 0, byPos: {}, missed: {} }; save(); renderStats();
+    e.target.textContent = "Reset stats"; delete e.target.dataset.armed;
+  } else { e.target.dataset.armed = 1; e.target.textContent = "Click again to wipe all stats"; }
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || !$("#viewNotes").hidden) return;
+  const k = e.key.toLowerCase();
+  if (k === "f" && !answered) answer(false);
+  else if (k === "r" && !answered) answer(true);
+  else if ((k === " " || k === "enter") && answered) { e.preventDefault(); $("#nextBtn").click(); }
+});
+
+// ---- views ----
+function showView() {
+  const notes = location.hash === "#notes";
+  $("#viewDrill").hidden = notes; $("#viewNotes").hidden = !notes; $("#modeTabs").hidden = notes;
+  $("#vDrill").toggleAttribute("aria-current", !notes); $("#vNotes").toggleAttribute("aria-current", notes);
+  if (notes) $("#vNotes").setAttribute("aria-current", "page"); else $("#vDrill").setAttribute("aria-current", "page");
+}
+window.addEventListener("hashchange", showView);
+showView();
+
+renderStats();
+deal();
+</script>
+</body>
+</html>
