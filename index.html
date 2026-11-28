@@ -128,6 +128,8 @@ select { font: 600 14px var(--f-body); background: var(--room); color: var(--tex
 .notes th { text-align: left; font: 600 11px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--rail); }
 .notes td { padding: 7px 8px; border-bottom: 1px solid var(--rail); vertical-align: top; }
 .notes td:first-child { font-family: var(--f-mono); color: var(--brass); white-space: nowrap; }
+.sizeRow { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.seat.empty { opacity: .3; border-style: dashed; background: transparent; }
 /* rules */
 .rules { margin-top: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
 .rules h2 { font-family: var(--f-display); font-style: italic; font-weight: 500; font-size: 20px; margin: 0 0 4px; }
@@ -158,7 +160,16 @@ select { font: 600 14px var(--f-body); background: var(--room); color: var(--tex
   <div class="grid">
     <section class="panel" aria-label="Drill">
       <div class="testbar" id="testbar" hidden></div>
-      <div class="label">Folded to you · 9-handed · 100bb · blinds 100/200</div>
+      <div class="sizeRow">
+        <div class="label" id="tableLabel">Folded to you · 9 players · 100bb · blinds 100/200</div>
+        <select id="sizeSel" aria-label="Players at the table">
+          <option value="mix">6–9 players</option>
+          <option value="9">9 players</option>
+          <option value="8">8 players</option>
+          <option value="7">7 players</option>
+          <option value="6">6 players</option>
+        </select>
+      </div>
       <div class="table" id="table"><div class="cards" id="cards"></div></div>
       <p class="prompt" id="prompt"></p>
       <div class="actions">
@@ -270,6 +281,18 @@ select { font: 600 14px var(--f-body); background: var(--room); color: var(--tex
     </section>
 
     <section class="panel">
+      <h2>Short tables</h2>
+      <p class="sub">Club tables seat 9 but often have empty seats.</p>
+      <ol>
+        <li><b>Empty seats remove the early positions.</b> With 7 players there's no UTG or UTG+1; with 6, the first seat to act is the LJ.</li>
+        <li><b>Each seat keeps its range,</b> named from the button: the CO is always the seat before the button.</li>
+        <li><b>At 6 players or fewer, the LJ and HJ open one tier wider:</b> LJ plays tiers 1–3, HJ tiers 1–4.</li>
+        <li><b>Big cards gain, small pairs and connectors lose.</b> Pots are more often heads-up, so top pair wins more and set-mining pays less.</li>
+        <li><b>The river rule doesn't change.</b> More hands means more marginal spots. One pair still folds to a big turn or river bet.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
       <h2>Opening tiers</h2>
       <div class="tblwrap"><table>
         <tr><th>Tier</th><th>Hands</th><th>Open from</th></tr>
@@ -307,7 +330,9 @@ const tiers = [
 ];
 tiers.forEach((list, t) => list.forEach(k => { if (!T[k]) T[k] = t + 1; }));
 const tierOf = k => T[k] || 9;
-const opens = (k, pos) => tierOf(k) <= TH[pos];
+// Short tables (6 or fewer players): the LJ and HJ open one tier wider
+const thOf = (pos, n = 9) => TH[pos] + (n <= 6 && (pos === "LJ" || pos === "HJ") ? 1 : 0);
+const opens = (k, pos, n = 9) => tierOf(k) <= thOf(pos, n);
 
 const CLASSES = [];
 for (let a = 12; a >= 0; a--) for (let b = 12; b >= 0; b--) {
@@ -328,10 +353,10 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(stats)); } catc
 
 // ---- dealing ----
 const rnd = n => Math.floor(Math.random() * n);
-function pickClass(pos) {
+function pickClass(pos, n) {
   // 60% of the time drill the borderline: the seat's last tier or the next one out
   if (Math.random() < 0.6) {
-    const th = TH[pos], want = th === 5 ? [5, 9] : [th, th + 1];
+    const th = thOf(pos, n), want = th === 5 ? [5, 9] : [th, th + 1];
     let pool = CLASSES.filter(k => want.includes(tierOf(k)));
     if (want.includes(9)) pool = pool.filter(k => tierOf(k) !== 9 || /^[AKQJT9]/.test(k)); // near-miss junk only
     return pool[rnd(pool.length)];
@@ -350,14 +375,17 @@ function cardsFor(k) {
 }
 
 function deal() {
-  const pos = POS[rnd(POS.length)];
-  const k = pickClass(pos);
-  cur = { pos, k, cards: cardsFor(k) };
+  const n = tableSize();
+  const seats = POS.slice(9 - n); // empty seats remove the earliest positions first
+  const pos = seats[rnd(seats.length)];
+  const k = pickClass(pos, n);
+  cur = { pos, k, n, cards: cardsFor(k) };
+  $("#tableLabel").textContent = `Folded to you · ${n} players · 100bb · blinds 100/200`;
   answered = false;
   chartPos = pos;
   $("#posSel").value = pos;
   renderTable();
-  $("#prompt").innerHTML = `You're in the <b>${pos}</b> with <b>${k}</b>. Folded to you.`;
+  $("#prompt").innerHTML = `You're in the <b>${pos}</b> with <b>${k}</b>. ${n} players, folded to you.`;
   $("#raiseBtn").innerHTML = `Raise ₹${pos === "SB" ? "1,500" : "1,300"}<kbd>R</kbd>`;
   $("#feedback").className = "feedback";
   $("#feedback").innerHTML = `<p class="hint">Raise or fold? The chart shows the range again after you answer.</p>`;
@@ -370,7 +398,7 @@ function answer(raise) {
   if (answered || !cur) return;
   answered = true;
   const { pos, k } = cur;
-  const right = opens(k, pos);
+  const right = opens(k, pos, cur.n);
   const ok = raise === right;
   stats.total++; if (ok) stats.correct++;
   stats.streak = ok ? stats.streak + 1 : 0; stats.best = Math.max(stats.best, stats.streak);
@@ -382,11 +410,12 @@ function answer(raise) {
   const t = tierOf(k);
   const why = t === 9
     ? `${k} isn't in any opening tier. Fold it from every seat.`
-    : `${k} is tier ${t}: it opens from ${TIER_FROM[t]}.${right ? "" : ` The ${pos} only opens up to tier ${TH[pos]}.`}`;
+    : `${k} is tier ${t}: it opens from ${TIER_FROM[t]}.${right ? "" : ` The ${pos} only opens up to tier ${thOf(pos, cur.n)} here.`}`;
+  const short = thOf(pos, cur.n) > TH[pos] && tierOf(k) === thOf(pos, cur.n) ? `<p class="hint">With ${cur.n} players the ${pos} opens one tier wider than at a full table.</p>` : "";
   const size = pos === "SB" ? "Raise to about ₹1,500." : "Raise to ₹1,200–1,500 to match the table's usual open, plus ₹500 per limper.";
   $("#feedback").className = "feedback " + (ok ? "ok" : "no");
   $("#feedback").innerHTML = `<div class="v">${ok ? "Correct" : "Wrong"} · ${right ? "Raise" : "Fold"}</div>
-    <p>${why} ${right ? size : ""}</p>${extraTip(k, pos, right, ok)}`;
+    <p>${why} ${right ? size : ""}</p>${short}${extraTip(k, pos, right, ok)}`;
   $("#foldBtn").disabled = $("#raiseBtn").disabled = true;
   renderChart(false);
   renderStats();
@@ -400,7 +429,7 @@ function extraTip(k, pos, right, ok) {
   if (ok) return "";
   const early = ["UTG", "UTG+1", "MP", "LJ"].includes(pos);
   let tip = "";
-  if (!right && k.endsWith("o") && /^[AKQJ]/.test(k) && early) tip = "Offsuit broadway hands look strong but make dominated top pairs from early seats.";
+  if (!right && /^[AKQJ][AKQJT]o$/.test(k) && early) tip = "Offsuit broadway hands look strong but make dominated top pairs from early seats.";
   else if (!right && k.endsWith("s") && early) tip = "Small and medium suited hands need position. They profit late, not early.";
   else if (right && pos === "BTN") tip = "On the button only the blinds are left and you act last after the flop. Open wide.";
   else if (right && k.length === 2) tip = "Small pairs play for sets. From late seats they're always opens.";
@@ -441,8 +470,9 @@ function renderTable() {
   const heroI = ALL_SEATS.indexOf(cur.pos);
   ALL_SEATS.forEach((s, i) => {
     const d = document.createElement("div");
-    d.className = "seat" + (s === cur.pos ? " hero" : i < heroI ? " folded" : "");
-    d.textContent = s === cur.pos ? "YOU · " + s : s;
+    const empty = i < 9 - cur.n;
+    d.className = "seat" + (s === cur.pos ? " hero" : empty ? " empty" : i < heroI ? " folded" : "");
+    d.textContent = s === cur.pos ? "YOU · " + s : empty ? "Empty" : s;
     d.style.left = SEAT_XY[s][0] + "%"; d.style.top = SEAT_XY[s][1] + "%";
     el.appendChild(d);
   });
@@ -455,16 +485,16 @@ function renderTable() {
 
 function renderChart(hidden) {
   // the chart stays blank while a question is open, so it can't give the answer away
-  const pos = chartPos;
+  const pos = chartPos, n = cur ? cur.n : 9;
   $("#rgrid").innerHTML = CLASSES.map(k => {
     const t = tierOf(k);
-    const on = !hidden && t <= TH[pos];
+    const on = !hidden && t <= thOf(pos, n);
     const isCur = !hidden && cur && k === cur.k && pos === cur.pos;
     return `<div class="cell${on ? " t" + t : ""}${isCur ? " cur" : ""}" title="${k}">${k}</div>`;
   }).join("");
   $("#legend").innerHTML = hidden
     ? `<span style="--c:#2a221b">Chart hidden until you answer</span>`
-    : [1, 2, 3, 4, 5].filter(t => t <= TH[pos]).map(t => `<span style="--c:var(--t${t})">Tier ${t}</span>`).join("") +
+    : [1, 2, 3, 4, 5].filter(t => t <= thOf(pos, n)).map(t => `<span style="--c:var(--t${t})">Tier ${t}</span>`).join("") +
       `<span style="--c:#2a221b">Fold</span>`;
 }
 
@@ -484,6 +514,9 @@ function renderStats() {
 }
 
 // ---- wiring ----
+function tableSize() { const v = $("#sizeSel").value; return v === "mix" ? 6 + rnd(4) : +v; }
+try { const v = localStorage.getItem("preflop-drill-size"); if (v) $("#sizeSel").value = v; } catch (e) {}
+$("#sizeSel").onchange = e => { try { localStorage.setItem("preflop-drill-size", e.target.value); } catch (x) {} deal(); };
 $("#posSel").innerHTML = POS.map(p => `<option value="${p}">${p}</option>`).join("");
 $("#posSel").onchange = e => { chartPos = e.target.value; renderChart(!answered); };
 $("#foldBtn").onclick = () => answer(false);
